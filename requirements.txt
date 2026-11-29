@@ -8,3 +8,4 @@ python-dotenv>=1.1,<2
 requests>=2.32,<3
 ShopifyAPI>=12.7,<13
 gunicorn>=23,<24
+openpyxl>=3.1,<4
