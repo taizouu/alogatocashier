@@ -234,6 +234,15 @@ export const posService = {
 
 // --- SERVICIOS DE COMPRAS ---
 export const comprasService = {
+    // Lee un Excel/CSV con el detalle de la factura y busca cada producto (no guarda nada)
+    importarDetalle: async (archivo) => {
+        const datos = new FormData();
+        datos.append('archivo', archivo);
+        const response = await apiClient.post('/api/compras/importar/', datos, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        return response.data;
+    },
     ingresarFactura: async (datosFactura) => {
         const response = await apiClient.post('/api/compras/ingresar/', datosFactura);
         return response.data;

@@ -233,3 +233,33 @@ class HistorialFacturasView(generics.ListAPIView):
     # Ordenamos para que las facturas más recientes salgan primero
     queryset = FacturaCompra.objects.all().order_by('-fecha_emision', '-id')
     serializer_class = FacturaCompraSerializer
+
+class ImportarDetalleView(APIView):
+    """
+    POST /api/compras/importar/ (multipart, campo `archivo`: .xlsx o .csv)
+    Lee el detalle de una factura de compra y busca cada producto en el catálogo
+    (incluye borradores). No guarda nada: devuelve las filas para revisarlas en
+    "Ingresar Factura", donde se agregan al detalle y se confirma como siempre.
+    """
+    permission_classes = [IsAuthenticated, IsAdmin]
+
+    def post(self, request):
+        from caja.catalogo import catalogo
+        from .importacion import ArchivoInvalido, emparejar, leer_archivo
+
+        archivo = request.FILES.get('archivo')
+        if not archivo:
+            return Response({"error": "Adjunta un archivo Excel (.xlsx) o CSV."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            filas = leer_archivo(archivo.name, archivo.read())
+            emparejar(filas, catalogo.productos(incluir_borradores=True),
+                      lambda texto, limite: catalogo.buscar(texto[:100], limite, incluir_borradores=True))
+        except ArchivoInvalido as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        except Exception as e:
+            logger.exception("Error al importar el detalle de una factura")
+            return Response({"error": f"No se pudo procesar el archivo: {e}"}, status=status.HTTP_502_BAD_GATEWAY)
+
+        resumen = {estado: sum(1 for f in filas if f['estado'] == estado)
+                   for estado in ('ENCONTRADO', 'SUGERIDO', 'NO_ENCONTRADO', 'ERROR')}
+        return Response({"filas": filas, "resumen": resumen})

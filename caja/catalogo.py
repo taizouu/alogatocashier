@@ -169,6 +169,11 @@ class CatalogoEnMemoria:
         indice = self._obtener_indice()
         return buscar(indice if incluir_borradores else solo_activos(indice), consulta, limite)
 
+    def productos(self, incluir_borradores=False):
+        """Todos los productos de la copia (para cruzar archivos de facturas de compra)."""
+        indice = self._obtener_indice()
+        return [e['item'] for e in (indice if incluir_borradores else solo_activos(indice))]
+
     def buscar_variante(self, codigo_barras='', sku=''):
         """id de la variante con ese código o SKU exacto (para ventas antiguas sin variante)."""
         for entrada in self._obtener_indice():

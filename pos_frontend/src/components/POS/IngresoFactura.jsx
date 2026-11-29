@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import ScannerInput from './ScannerInput';
 import ModalNuevoProveedor from './ModalNuevoProveedor';
 import ModalAsociarCodigo from './ModalAsociarCodigo';
+import ModalImportarArchivo from './ModalImportarArchivo';
 import { posService, comprasService } from '../../services/api';
 
 export default function IngresoFactura() {
@@ -20,6 +21,7 @@ export default function IngresoFactura() {
     const [sugerencias, setSugerencias] = useState([]);
     // Código leído que no existe en Shopify (abre el modal para asociarlo)
     const [codigoSinAsociar, setCodigoSinAsociar] = useState(null);
+    const [importando, setImportando] = useState(false);   // modal "Cargar desde archivo"
 
     // --- REFERENCIAS PARA EL ESCUDO ANTI-ESCÁNER EN LOS INPUTS ---
     const inputScanBuffer = useRef('');
@@ -119,6 +121,33 @@ export default function IngresoFactura() {
                 if (numero === ultimaBusqueda.current) setSugerencias([]);
             }
         }, 250);
+    };
+
+    // Productos cargados desde un Excel/CSV: se suman al detalle (si ya estaba, suma la cantidad)
+    const agregarImportados = (lista) => {
+        setDetalles(prev => {
+            const nuevos = [...prev];
+            for (const { producto, cantidad, costo_unitario } of lista) {
+                const i = nuevos.findIndex(item => item.shopify_variant_id === producto.id_shopify);
+                if (i >= 0) {
+                    nuevos[i] = {
+                        ...nuevos[i],
+                        cantidad: Number(nuevos[i].cantidad) + cantidad,
+                        costo_unitario: costo_unitario || nuevos[i].costo_unitario,
+                    };
+                } else {
+                    nuevos.push({
+                        sku: producto.codigo_barras || producto.sku || '',
+                        shopify_variant_id: producto.id_shopify,
+                        nombre: producto.nombre,
+                        cantidad,
+                        costo_unitario,
+                    });
+                }
+            }
+            return nuevos;
+        });
+        setImportando(false);
     };
 
     const agregarProductoDesdeBusqueda = (producto) => {
@@ -224,7 +253,8 @@ export default function IngresoFactura() {
     return (
         <div className="p-6 bg-gray-50 min-h-screen">
             {/* El escáner global se pausa mientras el modal de asociar código está abierto */}
-            {paso === 2 && !codigoSinAsociar && <ScannerInput onScan={handleScan} />}
+            {paso === 2 && !codigoSinAsociar && !importando && <ScannerInput onScan={handleScan} />}
+            {importando && <ModalImportarArchivo onAgregar={agregarImportados} onClose={() => setImportando(false)} />}
 
             <div className="bg-white rounded-lg p-8 w-full max-w-5xl mx-auto shadow-xl border border-gray-100">
                 <h2 className="text-2xl font-bold mb-8 text-gray-800 text-center">Ingreso de Mercadería</h2>
@@ -318,7 +348,13 @@ export default function IngresoFactura() {
                 {paso === 2 && (
                     <div className="animate-fade-in">
                         <div className="mb-6">
-                            <h3 className="text-lg font-semibold text-gray-700 mb-2">Agregar Productos (Escáner o Búsqueda)</h3>
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                <h3 className="text-lg font-semibold text-gray-700">Agregar Productos (Escáner, Búsqueda o Archivo)</h3>
+                                <button type="button" onClick={() => setImportando(true)}
+                                    className="px-3 py-2 rounded-lg border-2 border-blue-600 text-blue-700 font-bold text-sm hover:bg-blue-50 cursor-pointer">
+                                    Cargar desde Excel / CSV
+                                </button>
+                            </div>
                             
                             <div className="relative">
                                 <input 
